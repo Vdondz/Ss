@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Wuxia Fashion — Demo 3D Character</title>
+  <meta name="description" content="Demo game thời trang nhân vật 3D phong cách Kiếm Hiệp. Tùy chỉnh trang phục, kiểu tóc, vũ khí, pose, preview, lưu preset." />
+  <style>
+    :root{
+      --bg:#071021; --panel:#0f1724; --accent:#f6b267; --muted:#9fb0d6;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;background:linear-gradient(180deg,#030617 0%, #071728 80%);color:#e8f4ff}
+    .app{max-width:1200px;margin:12px auto;display:grid;grid-template-columns:1fr 360px;gap:14px;padding:12px}
+    header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{margin:0;font-size:18px}
+    .viewer{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:12px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+    #canvas-container{width:100%;height:78vh;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#0b1220,#071020)}
+    .panel{background:var(--panel);padding:14px;border-radius:12px;color:#dbefff;min-height:40vh}
+    label{display:block;margin-top:10px;color:var(--muted);font-size:13px}
+    input[type=color], select, button{width:100%;padding:8px;border-radius:8px;border:0;margin-top:6px;font-size:14px}
+    .row{display:flex;gap:8px}
+    .small{flex:1}
+    .btn{background:linear-gradient(90deg,var(--accent),#ffdcb2);border:0;padding:10px;border-radius:10px;cursor:pointer}
+    .muted{color:var(--muted);font-size:13px}
+    .flex{display:flex;gap:8px;align-items:center}
+    .hair-options{display:flex;gap:6px;margin-top:6px}
+    .hair-options button{padding:6px;border-radius:10px;border:0;background:#112233;color:#dff;cursor:pointer}
+    .thumbs{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+    .thumb{width:64px;height:64px;border-radius:8px;background:var(--glass);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;border:2px solid transparent}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .thumb.active{border-color:var(--accent)}
+    .controls-group{margin-top:12px}
+    footer{grid-column:1/-1;text-align:center;margin-top:8px;font-size:12px;opacity:0.8}
+    .topbar-actions{display:flex;gap:8px;align-items:center}
+    @media(max-width:980px){.app{grid-template-columns:1fr;}.panel{order:2}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Wuxia Fashion — Demo 3D Character</h1>
+        <div class="muted">Phong cách kiếm hiệp • Thử đồ, kiểu tóc, vũ khí • Export ảnh & lưu preset</div>
+      </div>
+      <div class="topbar-actions">
+        <button id="downloadPng" class="btn">Xuất ảnh PNG</button>
+        <button id="savePreset" class="btn" style="background:#9ae6b4;color:#042">Lưu preset</button>
+        <button id="loadPreset" class="btn" style="background:#b4d9ff;color:#032">Load preset</button>
+      </div>
+    </header>
+
+    <div class="viewer">
+      <div id="canvas-container"></div>
+    </div>
+
+    <aside class="panel">
+      <h2>Trang phục & Kiểu</h2>
+
+      <label>Màu da</label>
+      <input id="skinColor" type="color" value="#ffd8b5" />
+
+      <label>Màu áo</label>
+      <input id="robeColor" type="color" value="#6b2e2e" />
+
+      <label>Màu quần</label>
+      <input id="pantsColor" type="color" value="#2a2a2a" />
+
+      <label>Màu tóc</label>
+      <input id="hairColor" type="color" value="#0e0e0e" />
+
+      <label>Kiểu tóc</label>
+      <div class="hair-options">
+        <button data-hair="bun">Búi</button>
+        <button data-hair="long">Dài</button>
+        <button data-hair="short">Ngắn</button>
+        <button data-hair="topknot">Cộc</button>
+      </div>
+
+      <label>Preset trang phục</label>
+      <div class="thumbs" id="outfitThumbs">
+        <!-- thumbnails sẽ được fill bởi JS -->
+      </div>
+
+      <div class="controls-group">
+        <label>Chọn vũ khí</label>
+        <select id="weaponSelect">
+          <option value="sword">Kiếm dài</option>
+          <option value="blade">Đao ngắn</option>
+          <option value="spear">Thương</option>
+          <option value="none">Không</option>
+        </select>
+
+        <label>Pose</label>
+        <div class="row">
+          <button id="poseIdle" class="small">Idle</button>
+          <button id="poseCombat" class="small">Combat</button>
+          <button id="poseMeditate" class="small">Thiền</button>
+        </div>
+
+        <label>Tải mô hình GLB (tùy chọn)</label>
+        <input id="fileInput" type="file" accept=".glb,.gltf" />
+
+        <div class="row" style="margin-top:10px">
+          <button id="resetCamera" class="small">Reset góc nhìn</button>
+          <button id="resetAll" class="small">Reset tất cả</button>
+        </div>
+      </div>
+    </aside>
+
+    <footer>Deploy dễ dàng: Push `index.html` lên GitHub Pages hoặc Vercel. Muốn mình tạo repo mẫu không?</footer>
+  </div>
+
+  <!-- Three.js CDN -->
+  <script src="https://unpkg.com/three@0.158.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.158.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://unpkg.com/three@0.158.0/examples/js/loaders/GLTFLoader.js"></script>
+
+  <script>
+  // ---------- Scene setup ----------
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x071022);
+  const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  container.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth/container.clientHeight, 0.1, 1000);
+  camera.position.set(0, 1.6, 4.0);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(0,1.2,0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.12;
+
+  window.addEventListener('resize', onWindowResize);
+  function onWindowResize(){
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+
+  // ---------- Lighting ----------
+  const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x404040, 0.55);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+  dir.position.set(4,6,2); scene.add(dir);
+  const rim = new THREE.DirectionalLight(0xc0d8ff, 0.35); rim.position.set(-3,2,-4); scene.add(rim);
+
+  // subtle ground
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40,40), new THREE.MeshStandardMaterial({color:0x071220, metalness:0.2, roughness:0.95}));
+  ground.rotation.x = -Math.PI/2; ground.position.y = 0; scene.add(ground);
+
+  // ---------- Character root ----------
+  const charRoot = new THREE.Group(); scene.add(charRoot);
+
+  // ---------- Materials factory ----------
+  function makeMaterials(skinCol, robeCol, hairCol, pantsCol){
+    return {
+      skin: new THREE.MeshStandardMaterial({color:skinCol, roughness:0.8}),
+      robe: new THREE.MeshStandardMaterial({color:robeCol, roughness:0.5}),
+      hair: new THREE.MeshStandardMaterial({color:hairCol, roughness:0.6}),
+      pants: new THREE.MeshStandardMaterial({color:pantsCol, roughness:0.8})
+    };
+  }
+
+  // ---------- Procedural character builder (stylized) ----------
+  let procedural = null;
+  let currentModel = null;
+  let mats = makeMaterials('#ffd8b5','#6b2e2e','#0e0e0e','#2a2a2a');
+
+  function buildProceduralCharacter(materials){
+    const g = new THREE.Group();
+
+    // torso / robe shell (two-layer for fashion)
+    const robeOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.65,1.6,32,1), materials.robe);
+    robeOuter.position.y = 1.0; robeOuter.castShadow=true; g.add(robeOuter);
+
+    // inner pants
+    const pants = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.16,0.9,20), materials.pants);
+    pants.position.set(-0.22,0.42,0); g.add(pants);
+    const pants2 = pants.clone(); pants2.position.x = 0.22; g.add(pants2);
+
+    // head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32,32,32), materials.skin);
+    head.position.set(0,1.92,0); g.add(head);
+
+    // hair base
+    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.34,32,32,0,Math.PI*2,0,Math.PI*0.6), materials.hair);
+    hairCap.position.set(0,1.95,0); hairCap.scale.set(1,0.8,1); g.add(hairCap);
+
+    // pony / bun object (we can toggle/scale)
+    const pony = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,0.9,12), materials.hair);
+    pony.position.set(0,1.25,-0.22); pony.rotation.x = 0.15; g.add(pony);
+
+    // arms
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.1,0.9,12), materials.skin);
+    armL.position.set(-0.66,1.32,0); armL.rotation.z = 0.18; g.add(armL);
+    const armR = armL.clone(); armR.position.x = 0.66; armR.rotation.z = -0.18; g.add(armR);
+
+    // legs (hidden under robe slightly)
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.14,0.9,12), materials.pants);
+    legL.position.set(-0.22,0.42,0); legL.rotation.z = 0.03; g.add(legL);
+    const legR = legL.clone(); legR.position.x = 0.22; g.add(legR);
+
+    // accessory: sash
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 16, 64), new THREE.MeshStandardMaterial({color:0xffd08a, roughness:0.7}));
+    sash.rotation.x = Math.PI/2; sash.position.set(0,1.05,0); g.add(sash);
+
+    // sword (group)
+    const sword = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06,1.1,0.12), new THREE.MeshStandardMaterial({metalness:1,roughness:0.2}));
+    blade.position.set(0,0.45,0); sword.add(blade);
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.08,0.36), new THREE.MeshStandardMaterial({metalness:0.3,roughness:0.5}));
+    hilt.position.set(0,-0.05,0); sword.add(hilt);
+    sword.position.set(0.95,1.1,0.18); sword.rotation.z = -0.5; g.add(sword);
+
+    // store references
+    g.userData = { head, robeOuter, hairCap, pony, armL, armR, legL, legR, sash, sword, pants, pants2 };
+
+    return g;
+  }
+
+  function initProcedural(){
+    if(procedural) { charRoot.remove(procedural); procedural = null; }
+    mats = makeMaterials('#ffd8b5','#6b2e2e','#0e0e0e','#2a2a2a');
+    procedural = buildProceduralCharacter(mats);
+    procedural.position.y = 0;
+    charRoot.add(procedural);
+  }
+
+  initProcedural();
+
+  // ---------- Simple animations ----------
+  const clock = new THREE.Clock();
+  let animState = 'idle';
+  let animStart = 0;
+
+  function playAnimation(name){
+    animState = name;
+    animStart = clock.getElapsedTime();
+  }
+
+  function updateAnimations(t){
+    if(!procedural) return;
+    const u = procedural.userData;
+    if(animState === 'idle'){
+      const sway = Math.sin(t*1.2)*0.02;
+      procedural.rotation.y = sway;
+      u.armL.rotation.x = 0.2 + Math.sin(t*2)*0.05;
+      u.armR.rotation.x = -0.2 + Math.cos(t*2)*0.04;
+      u.sash && (u.sash.rotation.z = Math.sin(t*3)*0.02);
+    } else if(animState === 'combat'){
+      const progress = Math.min(1, (t - animStart) * 2.0);
+      u.armR.rotation.x = -0.2 - progress * 1.4;
+      u.sword.rotation.z = -0.5 + progress * 1.1;
+      if(progress >= 1) animState = 'idle';
+    } else if(animState === 'meditate'){
+      procedural.position.y = Math.sin(t*0.8)*0.01;
+      procedural.rotation.y = Math.sin(t*0.6)*0.01;
+    }
+  }
+
+  // ---------- GLTF loader for upload ----------
+  const loader = new THREE.GLTFLoader();
+  const fileInput = document.getElementById('fileInput');
+  fileInput.addEventListener('change',(ev)=>{
+    const f = ev.target.files[0]; if(!f) return;
+    const url = URL.createObjectURL(f);
+    loader.load(url, (gltf)=>{
+      if(currentModel){ charRoot.remove(currentModel); currentModel = null; }
+      if(procedural) procedural.visible = false;
+      const model = gltf.scene || gltf.scenes[0];
+      // auto-center & scale
+      model.position.set(0,0,0);
+      model.scale.set(1.2,1.2,1.2);
+      currentModel = model; charRoot.add(model);
+      document.getElementById('weaponSelect').value = 'none';
+    }, undefined, (err)=>{ alert('Không thể load mô hình: '+err.message); });
+  });
+
+  // ---------- UI wiring ----------
+  document.getElementById('robeColor').addEventListener('input', (e)=>{
+    const c = e.target.value;
+    if(procedural && procedural.userData.robeOuter) procedural.userData.robeOuter.material.color.set(c);
+  });
+  document.getElementById('hairColor').addEventListener('input', (e)=>{
+    const c = e.target.value;
+    if(procedural){
+      procedural.userData.hairCap.material.color.set(c);
+      procedural.userData.pony.material.color.set(c);
+    }
+  });
+  document.getElementById('skinColor').addEventListener('input', (e)=>{
+    if(procedural) procedural.userData.head.material.color.set(e.target.value);
+  });
+  document.getElementById('pantsColor').addEventListener('input', (e)=>{
+    if(procedural){
+      procedural.userData.pants.material.color.set(e.target.value);
+      procedural.userData.pants2.material.color.set(e.target.value);
+    }
+  });
+
+  document.querySelectorAll('.hair-options button').forEach(b=> b.addEventListener('click', ()=> setHairStyle(b.dataset.hair)));
+
+  document.getElementById('weaponSelect').addEventListener('change', (e)=> setWeapon(e.target.value));
+  document.getElementById('poseIdle').addEventListener('click', ()=> playAnimation('idle'));
+  document.getElementById('poseCombat').addEventListener('click', ()=> playAnimation('combat'));
+  document.getElementById('poseMeditate').addEventListener('click', ()=> playAnimation('meditate'));
+  document.getElementById('resetCamera').addEventListener('click', ()=> { camera.position.set(0,1.6,4.0); controls.target.set(0,1.2,0); controls.update(); });
+  document.getElementById('resetAll').addEventListener('click', ()=>{
+    if(currentModel){ charRoot.remove(currentModel); currentModel=null; }
+    if(!procedural) initProcedural();
+    procedural.visible = true;
+    procedural.rotation.set(0,0,0); procedural.position.set(0,0,0);
+    document.getElementById('robeColor').value='#6b2e2e';
+    document.getElementById('hairColor').value='#0e0e0e';
+    document.getElementById('skinColor').value='#ffd8b5';
+    document.getElementById('pantsColor').value='#2a2a2a';
+    document.getElementById('weaponSelect').value='sword';
+    setWeapon('sword'); setHairStyle('bun'); playAnimation('idle');
+  });
+
+  // ---------- Outfits (thumbnails + presets) ----------
+  const outfitList = [
+    { id:'robe', name:'Áo truyền thống', robe:'#6b2e2e', pants:'#2a2a2a', hair:'#0e0e0e', skin:'#ffd8b5' },
+    { id:'armor', name:'Áo giáp nhẹ', robe:'#6c7b8a', pants:'#30363a', hair:'#222222', skin:'#f6d6b0' },
+    { id:'cloak', name:'Áo choàng', robe:'#0f3a3a', pants:'#1f1f2b', hair:'#101010', skin:'#ffd6b8' },
+    { id:'white', name:'Bạch y kiếm khách', robe:'#f8f6f2', pants:'#d9d6d1', hair:'#111111', skin:'#ffead2' }
+  ];
+
+  const thumbs = document.getElementById('outfitThumbs');
+  outfitList.forEach((o, idx)=>{
+    const div = document.createElement('div'); div.className='thumb'; div.title = o.name;
+    div.innerHTML = `<img src="data:image/svg+xml;utf8,${generateThumbSVG(o.robe,o.pants,o.hair)}" alt="${o.name}">`;
+    div.addEventListener('click', ()=> { applyOutfit(o); document.querySelectorAll('.thumb').forEach(t=>t.classList.remove('active')); div.classList.add('active'); });
+    if(idx===0) div.classList.add('active');
+    thumbs.appendChild(div);
+  });
+
+  function generateThumbSVG(robe, pants, hair){
+    const svg = `
+      <svg xmlns='http://www.w3.org/2000/svg' width='128' height='128'>
+        <rect width='100%' height='100%' fill='#081123'/>
+        <circle cx='64' cy='34' r='20' fill='${hair}'/>
+        <rect x='28' y='54' width='72' height='48' rx='8' fill='${robe}'/>
+        <rect x='40' y='90' width='48' height='10' rx='5' fill='${pants}'/>
+      </svg>`;
+    return encodeURIComponent(svg);
+  }
+
+  function applyOutfit(o){
+    if(procedural){
+      procedural.userData.robeOuter.material.color.set(o.robe);
+      procedural.userData.pants.material.color.set(o.pants);
+      procedural.userData.pants2.material.color.set(o.pants);
+      procedural.userData.hairCap.material.color.set(o.hair);
+      procedural.userData.pony.material.color.set(o.hair);
+      procedural.userData.head.material.color.set(o.skin);
+    }
+  }
+
+  // ---------- Hair style function ----------
+  function setHairStyle(name){
+    if(!procedural) return;
+    const u = procedural.userData;
+    if(name === 'bun'){
+      u.pony.visible = true; u.pony.scale.set(1,1,1); u.hairCap.scale.set(1,0.8,1);
+    } else if(name === 'long'){
+      u.pony.visible = true; u.pony.scale.set(1.1,1.35,1.1); u.hairCap.scale.set(1,0.85,1);
+    } else if(name === 'short'){
+      u.pony.visible = false; u.hairCap.scale.set(0.95,0.7,0.95);
+    } else if(name === 'topknot'){
+      u.pony.visible = true; u.pony.scale.set(0.7,0.6,0.7); u.pony.position.set(0,1.55,-0.05);
+    }
+  }
+
+  // ---------- Weapon change ----------
+  function setWeapon(name){
+    if(!procedural) return;
+    const u = procedural.userData;
+    if(!u.sword) return;
+    if(name === 'none'){ u.sword.visible = false; }
+    else {
+      u.sword.visible = true;
+      if(name === 'blade'){ u.sword.children[0].scale.set(0.9,0.9,1.1); u.sword.position.set(0.95,1.05,0.18); }
+      if(name === 'spear'){ u.sword.children[0].scale.set(0.45,1.6,0.45); u.sword.position.set(0.95,1.25,0.18); }
+      if(name === 'sword'){ u.sword.children[0].scale.set(1,1,1); u.sword.position.set(0.95,1.1,0.18); }
+    }
+  }
+
+  // ---------- PNG download ----------
+  document.getElementById('downloadPng').addEventListener('click', ()=>{
+    renderer.render(scene, camera);
+    const data = renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a'); a.href = data; a.download = 'wuxia_character.png'; a.click();
+  });
+
+  // ---------- Save / Load preset ----------
+  document.getElementById('savePreset').addEventListener('click', ()=>{
+    const preset = {
+      robe: document.getElementById('robeColor').value,
+      hair: document.getElementById('hairColor').value,
+      skin: document.getElementById('skinColor').value,
+      pants: document.getElementById('pantsColor').value,
+      hairStyle: getActiveHair(),
+      outfitActive: getActiveOutfitId(),
+      weapon: document.getElementById('weaponSelect').value
+    };
+    localStorage.setItem('wuxia_preset', JSON.stringify(preset));
+    alert('Đã lưu preset vào LocalStorage trên thiết bị của bạn.');
+  });
+
+  document.getElementById('loadPreset').addEventListener('click', ()=>{
+    const s = localStorage.getItem('wuxia_preset');
+    if(!s){ alert('Chưa có preset đã lưu.'); return; }
+    const p = JSON.parse(s);
+    document.getElementById('robeColor').value = p.robe;
+    document.getElementById('hairColor').value = p.hair;
+    document.getElementById('skinColor').value = p.skin;
+    document.getElementById('pantsColor').value = p.pants;
+    applyOutfit(findOutfitByIdOrDefault(p.outfitActive));
+    setHairStyle(p.hairStyle || 'bun');
+    document.getElementById('weaponSelect').value = p.weapon || 'sword';
+    setWeapon(p.weapon || 'sword');
+  });
+
+  function getActiveHair(){
+    // best-effort: choose based on pony visibility/scale
+    if(!procedural) return 'bun';
+    const p = procedural.userData.pony;
+    if(!p.visible) return 'short';
+    if(p.scale.y > 1.2) return 'long';
+    return 'bun';
+  }
+
+  function findOutfitByIdOrDefault(id){
+    return outfitList.find(o=>o.id===id) || outfitList[0];
+  }
+
+  function getActiveOutfitId(){
+    // naive: check robe color
+    if(!procedural) return outfitList[0].id;
+    const c = '#' + procedural.userData.robeOuter.material.color.getHexString();
+    const found = outfitList.find(o => hexEqual(o.robe, c));
+    return found ? found.id : outfitList[0].id;
+  }
+  function hexEqual(a,b){ return a.replace('#','').toLowerCase() === b.replace('#','').toLowerCase(); }
+
+  // ---------- Utility: Start with first outfit ----------
+  applyOutfit(outfitList[0]);
+
+  // ---------- Render loop ----------
+  function animate(){
+    requestAnimationFrame(animate);
+    controls.update();
+    const t = clock.getElapsedTime();
+    updateAnimations(t);
+    renderer.render(scene,camera);
+  }
+  animate();
+
+  // ---------- Helper: expose some debug object (optional) ----------
+  window.__wuxia = { scene, procedural, charRoot, camera };
+
+  // ---------- Optional: quick demo of demo-model visible check ----------
+  // If you load in tryit / sandbox that blocks WebGL, create a simple fallback quad visible:
+  if (!renderer.context) {
+    container.innerHTML = '<div style="color:#f6f6f6;padding:20px;">Trình duyệt không hỗ trợ WebGL hoặc WebGL bị chặn. Mở bằng Chrome hoặc trên máy khác.</div>';
+  }
+  </script>
+</body>
+</html>
